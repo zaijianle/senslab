@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SENS//LAB · FPS 灵敏度实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- 解锁码锁屏门（未解锁时全屏覆盖，解锁后隐藏） -->
+<div id="lockGate" class="lock-gate hidden">
+  <div class="lock-card">
+    <div class="lock-logo"><span class="logo-mark">◈</span> SENS<span class="logo-slash">//</span>LAB</div>
+    <div class="lock-title">灵敏度实验室 · 授权访问</div>
+    <div class="lock-desc">本站为站长授权使用的专业调校工具。请输入站长发放的解锁码后使用，一次解锁、本机永久生效。</div>
+    <div class="lock-input-row">
+      <input id="gateCode" class="num" placeholder="SL-001-XXXXXX" autocomplete="off" spellcheck="false" />
+      <button id="gateBtn" class="btn primary">解 锁</button>
+    </div>
+    <div id="gateMsg" class="lock-msg"></div>
+    <div class="lock-hint">解锁码由站长发放 · 在线模式下一个码仅限一人使用 · 被注销的码将无法继续使用</div>
+  </div>
+</div>
+
+<!-- 背景特效层 -->
+<div class="bgfx">
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+</div>
+
+<!-- 顶栏 -->
+<header class="topbar">
+  <div class="logo">
+    <span class="logo-mark">◈</span>
+    <span class="logo-text">SENS<span class="logo-slash">//</span>LAB</span>
+    <span class="logo-sub">FPS 灵敏度实验室</span>
+  </div>
+  <div class="top-status">
+    <span class="led led-on"></span>
+    <span class="top-status-text">SYSTEM ONLINE</span>
+    <span class="unlock-chip" id="unlockChip">🔒 未解锁</span>
+    <span class="top-clock" id="topClock">--:--:--</span>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ 左栏：设置 ============ -->
+  <aside class="panel left-panel">
+    <div class="sec-title"><span class="tick">▍</span>选择游戏 <span class="sec-code">GAME</span></div>
+    <div class="game-cards" id="gameCards"></div>
+
+    <div class="sec-title"><span class="tick">▍</span>鼠标与基线 <span class="sec-code">BASELINE</span></div>
+    <div class="row">
+      <div class="field grow">
+        <label for="inpDpi">鼠标 DPI</label>
+        <input id="inpDpi" type="number" min="100" max="20000" step="50" value="800" class="num" />
+      </div>
+      <div class="field grow">
+        <label for="inpOverride">实测 360° 距离 (cm) <span class="opt">可选</span></label>
+        <input id="inpOverride" type="number" min="5" max="200" step="0.1" placeholder="公式估算" class="num" />
+      </div>
+      <div class="field grow">
+        <label for="inpScreenW">屏幕宽度 (px) <span class="opt">像素跳变估算</span></label>
+        <input id="inpScreenW" type="number" min="800" max="7680" step="100" value="1920" class="num" />
+      </div>
+    </div>
+    <div class="row">
+      <button id="btnCalib" class="btn sm">◎ 360° 实测校准</button>
+      <button id="btnClearCalib" class="btn sm ghost hidden">清除校准</button>
+      <button id="btnOpenHelp" class="btn sm ghost">? 怎么测 DPI</button>
+    </div>
+
+    <div class="sec-title"><span class="tick">▍</span>当前游戏灵敏度 <span class="sec-code" id="fieldsCode">--</span></div>
+    <div id="gameFields" class="fields"></div>
+
+    <div class="sec-title"><span class="tick">▍</span>当前换算 <span class="sec-code">CONVERT</span></div>
+    <div class="chips" id="liveChips"></div>
+    <div class="tips-box" id="gameTips"></div>
+  </aside>
+
+  <!-- ============ 中栏：靶场 ============ -->
+  <section class="panel center-panel">
+    <div class="sec-title"><span class="tick">▍</span>虚拟靶场 <span class="sec-code">ARENA</span>
+      <span class="lock-badge" id="lockBadge">未锁定</span>
+    </div>
+    <div class="arena-wrap" id="arenaWrap">
+      <canvas id="arenaCanvas"></canvas>
+
+      <div id="overlay" class="arena-overlay">
+        <!-- 待机 -->
+        <div id="ovIdle" class="ov-page">
+          <div class="ov-title">虚拟靶场 <span class="ov-blink">■</span></div>
+          <div class="ov-sub">测试将以你当前的腰射灵敏度（cm/360）运行 · 点击卡片开始 · 测试中鼠标将被锁定（按 Esc 退出）</div>
+          <div class="ov-cards" id="ovTestCards"></div>
+          <div class="ov-hint">建议使用 Chrome / Edge 浏览器 · 关闭系统鼠标加速（指针精确度）· 测试时使用与游戏相同的 DPI</div>
+        </div>
+
+        <!-- 运行中：HUD 只占上下两条，中央完全留空给准星/目标 -->
+        <div id="ovRun" class="ov-page ov-run hidden">
+          <div class="ov-run-top">
+            <div class="ov-title" id="ovRunName"></div>
+            <div class="ov-count" id="ovCount">3</div>
+          </div>
+          <div class="ov-run-bottom">
+            <div class="ov-progress"><div class="ov-progress-bar" id="ovProgressBar"></div></div>
+            <div class="ov-stat" id="ovStat">--</div>
+            <div class="ov-sub" id="ovRunHint"></div>
+          </div>
+        </div>
+
+        <!-- 完成 -->
+        <div id="ovDone" class="ov-page hidden">
+          <div class="ov-title">测试完成</div>
+          <div class="ov-score" id="ovScore"></div>
+          <div class="ov-msg" id="ovMsg"></div>
+          <div class="ov-btns">
+            <button id="btnRetry" class="btn">↻ 重测</button>
+            <button id="btnNext" class="btn primary">下一个测试 →</button>
+          </div>
+        </div>
+
+        <!-- 失败/中断 -->
+        <div id="ovFail" class="ov-page hidden">
+          <div class="ov-title warn">测试未完成</div>
+          <div class="ov-msg" id="ovFailMsg"></div>
+          <button id="btnFailOk" class="btn primary">知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="test-bar" id="testBar"></div>
+  </section>
+
+  <!-- ============ 右栏：评分 ============ -->
+  <aside class="panel right-panel">
+    <div class="sec-title"><span class="tick">▍</span>综合评分 <span class="sec-code">SCORE</span></div>
+    <div class="score-wrap">
+      <div class="score-ring" id="scoreRing"><div class="score-inner"><span class="num" id="scoreNum">--</span><span class="score-cap">综合</span></div></div>
+      <div class="score-bars" id="scoreBars"></div>
+    </div>
+
+    <div class="sec-title"><span class="tick">▍</span>分析结论 <span class="sec-code">ANALYSIS</span></div>
+    <div class="notes" id="notesPanel">
+      <div class="empty-hint">完成跟枪 + 急停 + 压枪测试后，点击下方「生成分析」查看结论。</div>
+    </div>
+
+    <div class="sec-title"><span class="tick">▍</span>压枪教练 <span class="sec-code">COACH</span></div>
+    <div class="coach" id="coachPanel">
+      <div class="empty-hint">完成压枪测试并生成分析后，这里会给出你的专属压枪诊断与训练处方。</div>
+    </div>
+
+    <div class="sec-title"><span class="tick">▍</span>测试数据 <span class="sec-code">DATA</span></div>
+    <div class="notes small" id="dataPanel">
+      <div class="empty-hint">暂无数据。</div>
+    </div>
+  </aside>
+</main>
+
+<!-- ============ 底部：推荐配置 ============ -->
+<section class="panel rec-panel">
+  <div class="rec-head">
+    <div class="sec-title"><span class="tick">▍</span>推荐配置 <span class="sec-code">RESULT</span></div>
+    <div class="rec-actions">
+      <button id="btnReanalyze" class="btn">🔄 用试用结果生成下一版方案</button>
+      <button id="btnVerify" class="btn">⚡ 试用推荐灵敏度</button>
+      <button id="btnAnalyze" class="btn primary">⚡ 生成分析</button>
+      <button id="btnExport" class="btn ghost">⤓ 导出全文</button>
+    </div>
+  </div>
+  <div id="verifyWrap" class="verify-wrap hidden"></div>
+  <div class="rec-tabs" id="recTabs"></div>
+  <div class="rec-body" id="recBody">
+    <div class="empty-hint">设置灵敏度 → 完成三项测试 → 生成分析，这里会输出各游戏的推荐参数（含换算到其他两款游戏的同步配置）。</div>
+  </div>
+</section>
+
+<footer class="foot">
+  <details>
+    <summary>方法说明 & 数据来源（点击展开）</summary>
+    <ul>
+      <li>换算模型：cm/360 = 914.4 ÷ (DPI × 灵敏度 × yawFactor)。Apex 采用 Source 引擎 yaw 0.022（社区实测验证）；三角洲行动按 0.1–20 刻度 + 游侠攻略区间校准；PUBG 按整数 1–100 刻度、常规 50 ≈ 43.7cm/360 社区实测校准。</li>
+      <li>所有游戏公式均为<b>社区估算</b>，游戏更新可能改变。想要绝对精确请使用「360° 实测校准」：在游戏里转一整圈、用尺子量出鼠标实际移动距离填入，或使用页内校准测试。</li>
+      <li>浏览器 Pointer Lock 的 movementX/Y 近似等于鼠标原始 count，但受系统/浏览器影响；建议关闭 Windows「提高指针精确度」、关闭各鼠标驱动加速，使用 Chrome/Edge。</li>
+      <li>测试方法论：急停过冲/欠冲（Fitts 定律）→ 整体灵敏度系数；跟枪平均角误差 → 微调；压枪下拉补偿比 → 垂直灵敏度系数；最后拉向职业区间 30–45cm/360。</li>
+      <li>数据来源：<a href="https://edpi-calculator.org/tools/apex-ads-sensitivity" target="_blank" rel="noopener">Apex ADS 计算器</a> · <a href="https://www.psamethod.cn/sensitivity/delta-force/" target="_blank" rel="noopener">PSA Method 三角洲转换</a> · <a href="https://3g.ali213.net/gl/html/1740151.html" target="_blank" rel="noopener">游侠网三角洲参数推荐</a> · <a href="https://m.hupu.com/bbs-share/32087111.html" target="_blank" rel="noopener">虎扑灵敏度换算帖</a> · <a href="https://mousetester.io/sensitivity/pubg/" target="_blank" rel="noopener">MouseTester PUBG</a></li>
+      <li>免责声明：本工具仅提供参考建议，最终灵敏度请结合个人手感在训练场实测微调。</li>
+    </ul>
+  </details>
+</footer>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/config.js"></script>
+<script src="js/math.js"></script>
+<script src="js/analyze.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/license.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/unlock.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
