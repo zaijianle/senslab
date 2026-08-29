@@ -100,10 +100,7 @@
     $('btnOpenHelp').addEventListener('click', () => {
       toast('DPI 查看：①鼠标驱动（罗技 G HUB / 雷蛇雷云 / 钢厂驱动等）里直接显示；②浏览器打开 DPI 测试网页实测；③查看鼠标官方参数。');
     });
-    initScreenWSelect();
-    $('inpScreenW').addEventListener('change', () => {
-      state.screenW = parseInt($('inpScreenW').value, 10) || 1920;
-    });
+    initScreenWRow();
     $('btnVerify').addEventListener('click', runVerify);
     $('btnReanalyze').addEventListener('click', () => {
       if (!state.trial) { toast('请先完成一次「试用推荐灵敏度」'); return; }
@@ -200,11 +197,14 @@
         recomputeLive();
       });
       inp.addEventListener('change', () => {
-        let v = parseFloat(inp.value);
-        if (!isFinite(v)) v = f.def;
-        v = Math.min(f.max, Math.max(f.min, v));
-        state.values[f.key] = v;
-        inp.value = v;
+        const raw = inp.value.trim();
+        const v = /^[0-9]+(\.[0-9]*)?$/.test(raw) ? parseFloat(raw) : NaN;
+        if (isFinite(v)) {
+          const cv = Math.min(f.max, Math.max(f.min, v));
+          state.values[f.key] = cv;
+          inp.value = cv;
+        }
+        // 空/非法：保持空白，不重置默认值（用户可以重新输入）
         recomputeLive();
       });
     }
@@ -217,22 +217,30 @@
       g.tips.map((t) => '<li>' + t + '</li>').join('') + '</ul>';
   }
 
-  /* 屏幕分辨率：自动检测 + 主流分辨率选项（像素跳变估算用） */
-  function initScreenWSelect() {
-    const sel = $('inpScreenW');
-    if (!sel) return;
+  /* 屏幕分辨率：自动检测 + 主流分辨率按钮组（像素跳变估算用，深色风格统一） */
+  function initScreenWRow() {
+    const box = $('screenWRow');
+    if (!box) return;
     let detected = 1920;
     try { detected = (window.screen && window.screen.width) || 1920; } catch (e) {}
     const common = [1280, 1366, 1440, 1536, 1600, 1920, 2048, 2560, 3440, 3840];
     const opts = [];
-    if (!common.includes(detected)) {
-      opts.push({ v: detected, t: '当前屏幕（检测 ' + detected + 'px）' });
+    if (!common.includes(detected)) opts.push({ v: detected, t: detected + ' 当前' });
+    for (const w of common) opts.push({ v: w, t: String(w) });
+    box.innerHTML = '';
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'res-chip' + (o.v === detected ? ' active' : '');
+      b.textContent = o.t;
+      b.title = (o.v === 1920 ? '1080P 主流' : (o.v === 2560 ? '2K' : (o.v === 3840 ? '4K' : (o.v === 3440 ? '带鱼屏' : ''))));
+      b.addEventListener('click', () => {
+        state.screenW = o.v;
+        box.querySelectorAll('.res-chip').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+      });
+      box.appendChild(b);
     }
-    for (const w of common) {
-      const name = w + 'px' + (w === 1920 ? '（1080P 主流）' : (w === 2560 ? '（2K）' : (w === 3840 ? '（4K）' : (w === 3440 ? '（带鱼屏）' : ''))));
-      opts.push({ v: w, t: name });
-    }
-    sel.innerHTML = opts.map((o) => '<option value="' + o.v + '"' + (o.v === detected ? ' selected' : '') + '>' + o.t + '</option>').join('');
     state.screenW = detected;
   }
 
