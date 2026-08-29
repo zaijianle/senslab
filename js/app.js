@@ -100,9 +100,9 @@
     $('btnOpenHelp').addEventListener('click', () => {
       toast('DPI 查看：①鼠标驱动（罗技 G HUB / 雷蛇雷云 / 钢厂驱动等）里直接显示；②浏览器打开 DPI 测试网页实测；③查看鼠标官方参数。');
     });
-    $('inpScreenW').addEventListener('input', () => {
-      const v = parseFloat($('inpScreenW').value);
-      state.screenW = isFinite(v) && v >= 800 ? v : 1920;
+    initScreenWSelect();
+    $('inpScreenW').addEventListener('change', () => {
+      state.screenW = parseInt($('inpScreenW').value, 10) || 1920;
     });
     $('btnVerify').addEventListener('click', runVerify);
     $('btnReanalyze').addEventListener('click', () => {
@@ -190,7 +190,16 @@
         '" value="' + f.def + '" class="num" data-key="' + f.key + '" />';
       box.appendChild(wrap);
       const inp = wrap.querySelector('input');
+      /* 输入中：严格解析（拒绝科学计数法如 1e2=100）、不写回输入框
+       * （避免移动端输入被程序写回干扰）；失焦/回车时再钳制写回 */
       inp.addEventListener('input', () => {
+        const raw = inp.value.trim();
+        const v = /^[0-9]+(\.[0-9]*)?$/.test(raw) ? parseFloat(raw) : NaN;
+        if (!isFinite(v)) return; // 中间态（空/未完成）保持上次有效值
+        state.values[f.key] = Math.min(f.max, Math.max(f.min, v));
+        recomputeLive();
+      });
+      inp.addEventListener('change', () => {
         let v = parseFloat(inp.value);
         if (!isFinite(v)) v = f.def;
         v = Math.min(f.max, Math.max(f.min, v));
@@ -206,6 +215,25 @@
     const box = $('gameTips');
     box.innerHTML = '<div class="tips-title">TIP</div><ul>' +
       g.tips.map((t) => '<li>' + t + '</li>').join('') + '</ul>';
+  }
+
+  /* 屏幕分辨率：自动检测 + 主流分辨率选项（像素跳变估算用） */
+  function initScreenWSelect() {
+    const sel = $('inpScreenW');
+    if (!sel) return;
+    let detected = 1920;
+    try { detected = (window.screen && window.screen.width) || 1920; } catch (e) {}
+    const common = [1280, 1366, 1440, 1536, 1600, 1920, 2048, 2560, 3440, 3840];
+    const opts = [];
+    if (!common.includes(detected)) {
+      opts.push({ v: detected, t: '当前屏幕（检测 ' + detected + 'px）' });
+    }
+    for (const w of common) {
+      const name = w + 'px' + (w === 1920 ? '（1080P 主流）' : (w === 2560 ? '（2K）' : (w === 3840 ? '（4K）' : (w === 3440 ? '（带鱼屏）' : ''))));
+      opts.push({ v: w, t: name });
+    }
+    sel.innerHTML = opts.map((o) => '<option value="' + o.v + '"' + (o.v === detected ? ' selected' : '') + '>' + o.t + '</option>').join('');
+    state.screenW = detected;
   }
 
   function currentVertMult() {
